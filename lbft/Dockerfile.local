@@ -1,0 +1,12 @@
+# Reuse the deployment-qualified SDK/Core already in the local GCP demo image.
+FROM cynapsa-demo-files:gcp-main-amd64
+USER root
+RUN python -m pip install --no-cache-dir 'psycopg[binary]>=3.2,<4' 'httpx>=0.27,<1' 'prompt_toolkit>=3,<4'
+RUN chmod 700 /var/lib/cynapsa
+COPY --chown=65532:65532 lbft/*.py /app/lbft/
+COPY --chown=65532:65532 maps/places.py /app/maps/places.py
+COPY --chown=65532:65532 files/demo-data/file1.txt /app/files/demo-data/file1.txt
+ENV PYTHONPATH=/app:/app/lbft
+WORKDIR /app/lbft
+USER 65532:65532
+ENTRYPOINT ["python"]

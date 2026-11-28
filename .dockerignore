@@ -1,5 +1,6 @@
 **/.private
 **/.state
+**/.env*
 .git
 .gcloud-venv
 .venv

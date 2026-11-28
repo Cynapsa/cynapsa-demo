@@ -1,0 +1,121 @@
+{
+  "family": "cynapsa-lbft-orchestrator",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "1024",
+  "memory": "2048",
+  "runtimePlatform": {
+    "cpuArchitecture": "X86_64",
+    "operatingSystemFamily": "LINUX"
+  },
+  "executionRoleArn": "arn:aws:iam::821211778460:role/CynapsaLbftExecutionRole",
+  "taskRoleArn": "arn:aws:iam::821211778460:role/CynapsaLbftTaskRole",
+  "volumes": [
+    {
+      "name": "lbft-orchestrator-state",
+      "efsVolumeConfiguration": {
+        "fileSystemId": "fs-02bb63c19f7412232",
+        "rootDirectory": "/",
+        "transitEncryption": "ENABLED",
+        "authorizationConfig": {
+          "accessPointId": "fsap-0e8e1d607d78c769d",
+          "iam": "ENABLED"
+        }
+      }
+    },
+    {
+      "name": "lbft-postgres-data",
+      "efsVolumeConfiguration": {
+        "fileSystemId": "fs-02bb63c19f7412232",
+        "rootDirectory": "/",
+        "transitEncryption": "ENABLED",
+        "authorizationConfig": {
+          "accessPointId": "fsap-0457fd6a07605ae5c",
+          "iam": "ENABLED"
+        }
+      }
+    }
+  ],
+  "containerDefinitions": [
+    {
+      "name": "postgres",
+      "image": "public.ecr.aws/docker/library/postgres:16-alpine",
+      "user": "999:999",
+      "essential": true,
+      "memoryReservation": 512,
+      "command": ["postgres", "-c", "listen_addresses=127.0.0.1"],
+      "environment": [
+        {"name": "POSTGRES_USER", "value": "lbft"},
+        {"name": "POSTGRES_DB", "value": "lbft"},
+        {"name": "PGDATA", "value": "/var/lib/postgresql/data/pgdata"}
+      ],
+      "secrets": [
+        {
+          "name": "POSTGRES_PASSWORD",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:821211778460:secret:cynapsa-lbft-database-ydlNH1:password::"
+        }
+      ],
+      "mountPoints": [
+        {
+          "sourceVolume": "lbft-postgres-data",
+          "containerPath": "/var/lib/postgresql/data",
+          "readOnly": false
+        }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "pg_isready -U lbft -d lbft -h 127.0.0.1"],
+        "interval": 5,
+        "timeout": 3,
+        "retries": 10,
+        "startPeriod": 60
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/cynapsa-lbft-orchestrator",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "postgres"
+        }
+      }
+    },
+    {
+      "name": "orchestrator",
+      "image": "821211778460.dkr.ecr.us-east-1.amazonaws.com/cynapsa-lbft@sha256:9f6876f1b258ab5f4451deb9d66863afb25299649c0a49137edfcd4924deedbd",
+      "essential": true,
+      "memoryReservation": 1024,
+      "command": ["agent_orchestrator.py"],
+      "dependsOn": [
+        {"containerName": "postgres", "condition": "HEALTHY"}
+      ],
+      "environment": [
+        {"name": "LBFT_INSTANCE", "value": "1"},
+        {"name": "CYNAPSA_STATE_DIRECTORY", "value": "/var/lib/cynapsa"}
+      ],
+      "secrets": [
+        {
+          "name": "LBFT_TOKEN_ORCHESTRATOR",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:821211778460:secret:cynapsa-lbft-orchestrator-enrollment-6Sa8Ao"
+        },
+        {
+          "name": "LBFT_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:821211778460:secret:cynapsa-lbft-database-ydlNH1:dsn::"
+        }
+      ],
+      "mountPoints": [
+        {
+          "sourceVolume": "lbft-orchestrator-state",
+          "containerPath": "/var/lib/cynapsa",
+          "readOnly": false
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/cynapsa-lbft-orchestrator",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "orchestrator"
+        }
+      }
+    }
+  ]
+}

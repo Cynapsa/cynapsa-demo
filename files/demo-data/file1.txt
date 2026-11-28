@@ -1,0 +1,17 @@
+Demo profile and plans (fictional sample data)
+
+People and preferences
+Guy lives in Fort Lauderdale, Florida.
+Guy's dog is named Pixel.
+Guy likes coffee shops and prefers an iced latte.
+Guy likes chicken sandwiches and casual lunch spots.
+Guy prefers meetings before 11 AM.
+Guy's team project is called Project Lighthouse.
+
+Places to explore
+Guy wants to find a highly rated cafe near Las Olas Boulevard in Fort Lauderdale.
+Guy wants a lunch spot near the Museum of Discovery and Science in Fort Lauderdale.
+Guy wants to take Pixel to a dog-friendly park near downtown Fort Lauderdale.
+Guy wants to find a quiet coffee shop near the Broward Center for the Performing Arts for a Project Lighthouse meeting.
+Guy plans to visit Hollywood Beach and wants a restaurant near the Broadwalk.
+Guy is considering a weekend in Miami and wants to explore cafes near Wynwood Walls.

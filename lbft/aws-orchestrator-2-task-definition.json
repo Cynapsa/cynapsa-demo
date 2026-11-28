@@ -1,0 +1,83 @@
+{
+  "family": "cynapsa-lbft-orchestrator-2",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
+  "cpu": "1024",
+  "memory": "2048",
+  "runtimePlatform": {
+    "cpuArchitecture": "X86_64",
+    "operatingSystemFamily": "LINUX"
+  },
+  "executionRoleArn": "arn:aws:iam::821211778460:role/CynapsaLbftExecutionRole",
+  "taskRoleArn": "arn:aws:iam::821211778460:role/CynapsaLbftTaskRole",
+  "volumes": [
+    {
+      "name": "lbft-orchestrator-state",
+      "efsVolumeConfiguration": {
+        "fileSystemId": "fs-02bb63c19f7412232",
+        "rootDirectory": "/",
+        "transitEncryption": "ENABLED",
+        "authorizationConfig": {
+          "accessPointId": "fsap-0b3244334c25f9360",
+          "iam": "ENABLED"
+        }
+      }
+    }
+  ],
+  "containerDefinitions": [
+    {
+      "name": "orchestrator",
+      "image": "821211778460.dkr.ecr.us-east-1.amazonaws.com/cynapsa-lbft:files-general-20261127",
+      "essential": true,
+      "memoryReservation": 1024,
+      "command": [
+        "agent_orchestrator.py"
+      ],
+      "environment": [
+        {
+          "name": "LBFT_INSTANCE",
+          "value": "2"
+        },
+        {
+          "name": "CYNAPSA_STATE_DIRECTORY",
+          "value": "/var/lib/cynapsa"
+        },
+        {
+          "name": "LITELLM_BASE_URL",
+          "value": "https://api.openai.com"
+        },
+        {
+          "name": "LITELLM_MODEL",
+          "value": "gpt-4.1-mini"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "LBFT_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:821211778460:secret:cynapsa-lbft-database-ydlNH1:dsn::"
+        },
+        {
+          "name": "LITELLM_API_KEY",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:821211778460:secret:cynapsa-demo-orchestrator-runtime-XWQDWs:litellm_api_key::"
+        }
+      ],
+      "mountPoints": [
+        {
+          "sourceVolume": "lbft-orchestrator-state",
+          "containerPath": "/var/lib/cynapsa",
+          "readOnly": false
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/cynapsa-lbft-orchestrator",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "orchestrator-2"
+        }
+      }
+    }
+  ]
+}

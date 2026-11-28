@@ -1,0 +1,94 @@
+{
+  "family": "cynapsa-lbft-postgres",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
+  "cpu": "512",
+  "memory": "1024",
+  "runtimePlatform": {
+    "cpuArchitecture": "X86_64",
+    "operatingSystemFamily": "LINUX"
+  },
+  "executionRoleArn": "arn:aws:iam::821211778460:role/CynapsaLbftExecutionRole",
+  "taskRoleArn": "arn:aws:iam::821211778460:role/CynapsaLbftTaskRole",
+  "volumes": [
+    {
+      "name": "lbft-postgres-data",
+      "efsVolumeConfiguration": {
+        "fileSystemId": "fs-02bb63c19f7412232",
+        "rootDirectory": "/",
+        "transitEncryption": "ENABLED",
+        "authorizationConfig": {
+          "accessPointId": "fsap-0457fd6a07605ae5c",
+          "iam": "ENABLED"
+        }
+      }
+    }
+  ],
+  "containerDefinitions": [
+    {
+      "name": "postgres",
+      "image": "public.ecr.aws/docker/library/postgres:16-alpine",
+      "user": "999:999",
+      "essential": true,
+      "memoryReservation": 512,
+      "command": [
+        "postgres",
+        "-c",
+        "listen_addresses=*"
+      ],
+      "environment": [
+        {
+          "name": "POSTGRES_USER",
+          "value": "lbft"
+        },
+        {
+          "name": "POSTGRES_DB",
+          "value": "lbft"
+        },
+        {
+          "name": "PGDATA",
+          "value": "/var/lib/postgresql/data/pgdata"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "POSTGRES_PASSWORD",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:821211778460:secret:cynapsa-lbft-database-ydlNH1:password::"
+        }
+      ],
+      "mountPoints": [
+        {
+          "sourceVolume": "lbft-postgres-data",
+          "containerPath": "/var/lib/postgresql/data",
+          "readOnly": false
+        }
+      ],
+      "healthCheck": {
+        "command": [
+          "CMD-SHELL",
+          "pg_isready -U lbft -d lbft -h 127.0.0.1"
+        ],
+        "interval": 5,
+        "timeout": 3,
+        "retries": 10,
+        "startPeriod": 60
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/cynapsa-lbft-orchestrator",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "postgres-service"
+        }
+      },
+      "portMappings": [
+        {
+          "containerPort": 5432,
+          "protocol": "tcp"
+        }
+      ]
+    }
+  ]
+}

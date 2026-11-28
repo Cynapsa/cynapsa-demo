@@ -1,0 +1,8 @@
+**
+!lbft/
+!lbft/*.py
+!maps/
+!maps/places.py
+!files/
+!files/demo-data/
+!files/demo-data/file1.txt

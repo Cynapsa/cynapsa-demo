@@ -1,0 +1,122 @@
+name: cynapsa-lbft
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.250.42.0/24
+
+x-agent: &agent
+  image: cynapsa-lbft:local
+  platform: linux/amd64
+  build:
+    context: ..
+    dockerfile: lbft/Dockerfile.local
+  init: true
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: lbft
+      POSTGRES_DB: lbft
+      POSTGRES_PASSWORD: ${LBFT_DB_PASSWORD:?Set LBFT_DB_PASSWORD from the local credential store}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lbft -d lbft"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+    volumes:
+      - database:/var/lib/postgresql/data
+
+  files:
+    <<: *agent
+    command: ["agent_files.py"]
+    environment:
+      LBFT_INSTANCE: "1"
+      CYNAPSA_STATE_DIRECTORY: /var/lib/cynapsa
+      LITELLM_API_KEY: ${LITELLM_API_KEY:-}
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL:-https://api.openai.com/v1}
+      LITELLM_MODEL: ${LITELLM_MODEL:-gpt-4.1-mini}
+    volumes:
+      - files-state:/var/lib/cynapsa
+
+  maps-1:
+    <<: *agent
+    command: ["agent_maps.py"]
+    environment:
+      LBFT_INSTANCE: "1"
+      LBFT_MAPS_DELAY_SECONDS: "1"
+      CYNAPSA_STATE_DIRECTORY: /var/lib/cynapsa
+      LITELLM_API_KEY: ${LITELLM_API_KEY:-}
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL:-https://api.openai.com/v1}
+      LITELLM_MODEL: ${LITELLM_MODEL:-gpt-4.1-mini}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+    volumes:
+      - maps-1-state:/var/lib/cynapsa
+
+  maps-2:
+    <<: *agent
+    command: ["agent_maps.py"]
+    environment:
+      LBFT_INSTANCE: "2"
+      LBFT_MAPS_DELAY_SECONDS: "1"
+      CYNAPSA_STATE_DIRECTORY: /var/lib/cynapsa
+      LITELLM_API_KEY: ${LITELLM_API_KEY:-}
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL:-https://api.openai.com/v1}
+      LITELLM_MODEL: ${LITELLM_MODEL:-gpt-4.1-mini}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+    volumes:
+      - maps-2-state:/var/lib/cynapsa
+
+  maps-3:
+    <<: *agent
+    command: ["agent_maps.py"]
+    environment:
+      LBFT_INSTANCE: "3"
+      LBFT_MAPS_DELAY_SECONDS: "1"
+      CYNAPSA_STATE_DIRECTORY: /var/lib/cynapsa
+      LITELLM_API_KEY: ${LITELLM_API_KEY:-}
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL:-https://api.openai.com/v1}
+      LITELLM_MODEL: ${LITELLM_MODEL:-gpt-4.1-mini}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+    volumes:
+      - maps-3-state:/var/lib/cynapsa
+
+  orchestrator:
+    <<: *agent
+    command: ["agent_orchestrator.py"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LBFT_INSTANCE: "1"
+      LBFT_DATABASE_URL: postgresql://lbft:${LBFT_DB_PASSWORD:?Set LBFT_DB_PASSWORD from the local credential store}@db:5432/lbft
+      CYNAPSA_STATE_DIRECTORY: /var/lib/cynapsa
+    volumes:
+      - orchestrator-state:/var/lib/cynapsa
+
+  client:
+    <<: *agent
+    command: ["agent_client.py"]
+    profiles: ["client"]
+    restart: "no"
+    stdin_open: true
+    tty: true
+    environment:
+      LBFT_INSTANCE: "2"
+      CYNAPSA_STATE_DIRECTORY: /var/lib/cynapsa
+    volumes:
+      - client-state:/var/lib/cynapsa
+      # Keep the local interactive client in sync without rebuilding the shared agent image.
+      - ./agent_client.py:/app/lbft/agent_client.py:ro
+
+volumes:
+  database:
+  files-state:
+  maps-1-state:
+  maps-2-state:
+  maps-3-state:
+  orchestrator-state:
+  client-state:

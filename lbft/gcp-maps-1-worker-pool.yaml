@@ -1,0 +1,52 @@
+apiVersion: run.googleapis.com/v1
+kind: WorkerPool
+metadata:
+  name: cynapsa-lbft-maps-1
+  namespace: '144701547770'
+  labels:
+    cloud.googleapis.com/location: us-central1
+  annotations:
+    run.googleapis.com/manualInstanceCount: '1'
+    run.googleapis.com/scalingMode: manual
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/execution-environment: gen2
+    spec:
+      containerConcurrency: 0
+      serviceAccountName: cynapsa-demo-workers@aztm-amesh.iam.gserviceaccount.com
+      containers:
+      - image: us-central1-docker.pkg.dev/aztm-amesh/cynapsa-v2/cynapsa-lbft@sha256:db5375d06ef40346844c29e421c9f3667ab5b825d65dea19cd33590e0a5a1c45
+        command: [python]
+        args: [agent_maps.py]
+        resources:
+          limits:
+            cpu: '1'
+            memory: 512Mi
+        env:
+        - name: LBFT_INSTANCE
+          value: '1'
+        - name: LBFT_MAPS_DELAY_SECONDS
+          value: '1'
+        - name: CYNAPSA_STATE_DIRECTORY
+          value: /tmp/lbft-cynapsa-state
+        - name: LITELLM_BASE_URL
+          value: https://api.openai.com/v1
+        - name: LITELLM_MODEL
+          value: gpt-4.1-mini
+        - name: LBFT_TOKEN_MAPS
+          valueFrom:
+            secretKeyRef:
+              name: cynapsa-lbft-maps-enrollment
+              key: '6'
+        - name: LITELLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: cynapsa-demo-openai-api-key
+              key: '1'
+        - name: GOOGLE_MAPS_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: cynapsa-demo-google-maps-api-key
+              key: '1'
